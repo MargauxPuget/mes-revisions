@@ -222,8 +222,6 @@ function initializeState() {
   state.weeks = [...new Set(state.weeks)].sort();
 }
 
-initializeState();
-
 
 // Garantit la présence des semaines nécessaires au planning.
 function ensurePlanningWeeks() {
@@ -921,33 +919,32 @@ function postponeActiveExercise() {
   );
 }
 
-// Gère la validation depuis la fenêtre d'un exercice.
-selectElement("#mark-done").addEventListener("click", () => {
-  if (!activeExercise) return;
+// Initialise les événements liés à la gestion des exercices.
+function initializeExerciseInteractions() {
+  // Gère la validation depuis la fenêtre d'un exercice.
+  selectElement("#mark-done").addEventListener("click", () => {
+    if (!activeExercise) return;
 
-  const chapterId = activeExercise.chapter.id;
-  const exerciseNumber = activeExercise.exerciseNumber;
+    const chapterId = activeExercise.chapter.id;
+    const exerciseNumber = activeExercise.exerciseNumber;
 
-  closeExerciseDialog();
+    closeExerciseDialog();
 
-  markExerciseAsDone(chapterId, exerciseNumber);
-});
+    markExerciseAsDone(chapterId, exerciseNumber);
+  });
 
-// Gère la remise à zéro depuis la fenêtre d'un exercice.
-selectElement("#reset-exercise").addEventListener(
-  "click",
-  resetActiveExercise
-);
+  // Gère la remise à zéro depuis la fenêtre d'un exercice.
+  selectElement("#reset-exercise").addEventListener(
+    "click",
+    resetActiveExercise
+  );
 
-// Gère le report depuis la fenêtre d'un exercice.
-selectElement("#confirm-postpone").addEventListener(
-  "click",
-  postponeActiveExercise
-);
-
-
-
-
+  // Gère le report depuis la fenêtre d'un exercice.
+  selectElement("#confirm-postpone").addEventListener(
+    "click",
+    postponeActiveExercise
+  );
+}
 
 function render() {
   ensurePlanningWeeks();
@@ -993,7 +990,10 @@ function initializeNavigation() {
   });
 }
 
-selectElement("#add-week").addEventListener("click", addNextWeek);
+// Initialise l'événement permettant d'ajouter une semaine.
+function initializeWeekInteractions() {
+  selectElement("#add-week").addEventListener("click", addNextWeek);
+}
 
 // Exporte les données de l'application dans un fichier JSON.
 function exportState() {
@@ -1052,13 +1052,26 @@ async function importState(event) {
   }
 }
 
-// Déclenche l'exportation lorsque l'utilisateur clique sur le bouton.
-selectElement("#export-data").addEventListener("click", exportState);
+// Initialise les événements liés à l'importation et à l'exportation.
+function initializeDataInteractions() {
+  // Déclenche l'exportation au clic sur le bouton.
+  selectElement("#export-data").addEventListener("click", exportState);
 
+  // Déclenche l'importation lorsqu'un fichier est sélectionné.
+  selectElement("#import-data").addEventListener("change", importState);
+}
 
-// Déclenche l'importation lorsqu'un fichier est sélectionné.
-selectElement("#import-data").addEventListener("change", importState);
+// Initialise l'ensemble de l'application.
+function initializeApp() {
+  initializeState();
 
-initializeNavigation();
-ensurePlanningWeeks();
-render();
+  initializeNavigation();
+  initializeExerciseInteractions();
+  initializeWeekInteractions();
+  initializeDataInteractions();
+
+  render();
+}
+
+// Démarre l'application.
+initializeApp();

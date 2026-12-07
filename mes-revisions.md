@@ -40,4 +40,4 @@
 
 8. NAVIGATION
 
-9. INITIALISATION        <- à refactorer
+9. INITIALISATION
