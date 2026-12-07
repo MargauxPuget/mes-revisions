@@ -958,20 +958,40 @@ function render() {
   renderTracking();
   saveState();
 }
-  document
-    .querySelectorAll(".nav-link")
-    .forEach((b) =>
-      b.addEventListener("click", () => switchPage(b.dataset.page)),
-    );
-  function switchPage(page) {
-    document
-      .querySelectorAll(".nav-link")
-      .forEach((b) => b.classList.toggle("active", b.dataset.page === page));
-    document
-      .querySelectorAll(".page")
-      .forEach((p) => p.classList.toggle("active", p.id === `page-${page}`));
-  }
-  selectElement("#back-to-week").addEventListener("click", () => switchPage("chapters"));
+
+// Change la page affichée et actualise le lien de navigation actif.
+function switchPage(pageId) {
+  const navigationLinks = document.querySelectorAll(".nav-link");
+  const pages = document.querySelectorAll(".page");
+
+  navigationLinks.forEach((navigationLink) => {
+    const isActivePage = navigationLink.dataset.page === pageId;
+
+    navigationLink.classList.toggle("active", isActivePage);
+  });
+
+  pages.forEach((page) => {
+    const isActivePage = page.id === `page-${pageId}`;
+
+    page.classList.toggle("active", isActivePage);
+  });
+}
+
+// Initialise les événements permettant de naviguer entre les pages.
+function initializeNavigation() {
+  const navigationLinks = document.querySelectorAll(".nav-link");
+  const backToWeekButton = selectElement("#back-to-week");
+
+  navigationLinks.forEach((navigationLink) => {
+    navigationLink.addEventListener("click", () => {
+      switchPage(navigationLink.dataset.page);
+    });
+  });
+
+  backToWeekButton.addEventListener("click", () => {
+    switchPage("chapters");
+  });
+}
 
 selectElement("#add-week").addEventListener("click", addNextWeek);
 
@@ -1039,5 +1059,6 @@ selectElement("#export-data").addEventListener("click", exportState);
 // Déclenche l'importation lorsqu'un fichier est sélectionné.
 selectElement("#import-data").addEventListener("change", importState);
 
+initializeNavigation();
 ensurePlanningWeeks();
 render();

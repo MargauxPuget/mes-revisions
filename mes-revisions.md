@@ -38,6 +38,6 @@
    - Report
    - Remise à zéro
 
-8. NAVIGATION        <- à refactorer
+8. NAVIGATION
 
-9. INITIALISATION
+9. INITIALISATION        <- à refactorer
