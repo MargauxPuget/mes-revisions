@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 ### Mon js
+=======
+ ### Mon js
+>>>>>>> origin/main
 
 1. CONFIGURATION
    - Clés de stockage
@@ -41,3 +45,9 @@
 8. NAVIGATION
 
 9. INITIALISATION
+
+
+### Date Concours
+
+Entre le 9 et 19 mars 2027
+
