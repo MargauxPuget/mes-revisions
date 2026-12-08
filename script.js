@@ -271,6 +271,27 @@ function selectWeek(weekStart) {
   render();
 }
 
+// Supprime une semaine passée du planning.
+function deletePastWeek(weekStart) {
+  const currentMonday = formatDateToISO(getMondayOfWeek(getToday()));
+
+  // Empêche la suppression de la semaine actuelle ou future.
+  if (weekStart >= currentMonday) return;
+
+  state.weeks = state.weeks.filter(
+    (week) => week !== weekStart
+  );
+
+  // Revenir à la semaine actuelle si la semaine supprimée était sélectionnée.
+  if (state.selectedWeek === weekStart) {
+    state.selectedWeek = currentMonday;
+  }
+
+  render();
+
+  showNotification("La semaine passée a été supprimée.");
+}
+
 // Crée et sélectionne une nouvelle semaine après la dernière.
 function addNextWeek() {
   const latestWeek = state.weeks[state.weeks.length - 1];
@@ -363,19 +384,25 @@ const showNotification = (message) => {
   }, NOTIFICATION_DURATION);
 };
 
-
-// Affiche les onglets permettant de sélectionner une semaine.
+// Affiche les onglets permettant de sélectionner ou supprimer une semaine.
 function renderTabs() {
   const tabsContainer = selectElement("#week-tabs");
+  const currentMonday = formatDateToISO(getMondayOfWeek(getToday()));
+
   tabsContainer.innerHTML = "";
 
   state.weeks.forEach((weekStart) => {
     const weekDate = parseISODate(weekStart);
+    const isPastWeek = weekStart < currentMonday;
+    const isSelectedWeek = weekStart === state.selectedWeek;
+
+    const tabWrapper = document.createElement("div");
+    tabWrapper.className = "week-tab-wrapper";
 
     const tabButton = document.createElement("button");
     tabButton.className =
-      "week-tab" +
-      (weekStart === state.selectedWeek ? " active" : "");
+      "week-tab" + (isSelectedWeek ? " active" : "");
+    tabButton.type = "button";
 
     const title = document.createElement("strong");
     title.textContent = `Semaine ${getWeekNumber(weekDate)}`;
@@ -389,38 +416,44 @@ function renderTabs() {
     tabButton.append(title, subtitle);
 
     tabButton.setAttribute("role", "tab");
-    tabButton.setAttribute(
-      "aria-selected",
-      String(weekStart === state.selectedWeek)
-    );
+    tabButton.setAttribute("aria-selected", String(isSelectedWeek));
 
     tabButton.addEventListener("click", () => {
       selectWeek(weekStart);
     });
 
-    tabsContainer.append(tabButton);
+    tabWrapper.append(tabButton);
+
+    if (isPastWeek) {
+      const deleteButton = document.createElement("button");
+      deleteButton.className = "week-tab-delete";
+      deleteButton.type = "button";
+      deleteButton.textContent = "×";
+      deleteButton.setAttribute(
+        "aria-label",
+        "Supprimer cette semaine"
+      );
+      deleteButton.title = "Supprimer cette semaine";
+
+      deleteButton.addEventListener("click", () => {
+        deletePastWeek(weekStart);
+      });
+
+      tabWrapper.append(deleteButton);
+    }
+
+    tabsContainer.append(tabWrapper);
   });
 
-  const currentMonday = getMondayOfWeek(getToday());
   const selectedWeekDate = parseISODate(state.selectedWeek);
 
   selectElement("#week-summary").textContent =
-    state.selectedWeek === formatDateToISO(currentMonday)
+    state.selectedWeek === currentMonday
       ? "La semaine en cours"
-      : selectedWeekDate < currentMonday
+      : selectedWeekDate < parseISODate(currentMonday)
         ? "Une semaine passée — ton historique est conservé"
         : "Une semaine à venir";
 }
-
-
-
-
-
-
-
-
-
-
 
 // Affiche les chapitres et les cases de leurs exercices.
 function renderChapters() {
