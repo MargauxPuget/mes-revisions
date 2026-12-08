@@ -1,7 +1,6 @@
 ### Amélioratoin à faire
 
 moins de 5 min :
-- page "mes chapitres" : supprimer les semaine passé
 
 environ 25 min :
 - création d'une page réglage des semaines avec possibilité de gérer les jours travaillé, ainsi que le nombre d'exercice que l'on peut ajouter par jour.
