@@ -1,9 +1,10 @@
 ### Amélioratoin à faire
 
 moins de 5 min :
+- page planning : ajout d'un rappel des exercices programmés sur chaque jours du planning
 
 environ 25 min :
-- création d'une page réglage des semaines avec possibilité de gérer les jours travaillé, ainsi que le nombre d'exercice que l'on peut ajouter par jour.
+- ajout d'un rappel des exercices programmés sur chaque jorus du planning
 - programmer un exercice non commencer, dans un jours donnée (avec une couleure différente)
 - report des exercices non fait en fin de semaine.
 

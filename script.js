@@ -16,6 +16,17 @@ const CHAPTERS = [
 // Paramètres du planning
 const PLANNING_WEEKS = 3;
 
+// Jours de la semaine utilisés dans les réglages.
+const WEEK_DAYS = [
+    { id: "monday", label: "Lundi" },
+    { id: "tuesday", label: "Mardi" },
+    { id: "wednesday", label: "Mercredi" },
+    { id: "thursday", label: "Jeudi" },
+    { id: "friday", label: "Vendredi" },
+    { id: "saturday", label: "Samedi" },
+    { id: "sunday", label: "Dimanche" }
+];
+
 // Délais de report en jours
 const POSTPONE_DELAYS = {
   businessDays: 2,
@@ -164,6 +175,102 @@ const getWeekNumber = (date) => {
 	return weekNumber;
 };
 
+// Crée un modèle de semaine par défaut.
+function createDefaultWeekTemplate() {
+    return Object.fromEntries(
+        WEEK_DAYS.map((day, index) => [
+            day.id,
+            {
+                active: index < 5,
+                target: index < 5 ? 3 : 0
+            }
+        ])
+    );
+}
+
+// Crée les deux modèles de semaines.
+function createDefaultWeekTemplates() {
+    return {
+        even: createDefaultWeekTemplate(),
+        odd: createDefaultWeekTemplate()
+    };
+}
+
+// Copie une configuration pour éviter les références partagées.
+function cloneWeekSettings(settings) {
+    return JSON.parse(JSON.stringify(settings));
+}
+
+// Détermine le modèle correspondant à une semaine.
+function getWeekTemplateKey(weekStart) {
+    const weekNumber = getWeekNumber(parseISODate(weekStart));
+
+    return weekNumber % 2 === 0 ? "even" : "odd";
+}
+
+// Crée les réglages individuels d'une nouvelle semaine.
+function createWeekConfiguration(weekStart) {
+    const templateKey = getWeekTemplateKey(weekStart);
+
+    return cloneWeekSettings(state.weekTemplates[templateKey]);
+}
+
+// Garantit que les réglages d'une semaine sont complets et valides.
+function normalizeWeekConfiguration(configuration, fallback) {
+    const normalizedConfiguration = {};
+
+    WEEK_DAYS.forEach((day) => {
+        const daySettings = configuration?.[day.id];
+        const fallbackSettings = fallback[day.id];
+
+        normalizedConfiguration[day.id] = {
+            active:
+                typeof daySettings?.active === "boolean"
+                    ? daySettings.active
+                    : fallbackSettings.active,
+            target:
+                Number.isInteger(daySettings?.target) &&
+                daySettings.target >= 0
+                    ? daySettings.target
+                    : fallbackSettings.target
+        };
+    });
+
+    return normalizedConfiguration;
+}
+
+// Initialise les modèles et les réglages individuels des semaines.
+function initializeWeekSettings() {
+    const defaultTemplates = createDefaultWeekTemplates();
+
+    if (!state.weekTemplates || typeof state.weekTemplates !== "object") {
+        state.weekTemplates = defaultTemplates;
+    }
+
+    ["even", "odd"].forEach((templateKey) => {
+        state.weekTemplates[templateKey] = normalizeWeekConfiguration(
+            state.weekTemplates[templateKey],
+            defaultTemplates[templateKey]
+        );
+    });
+
+    if (
+        !state.weekConfigurations ||
+        typeof state.weekConfigurations !== "object"
+    ) {
+        state.weekConfigurations = {};
+    }
+
+    state.weeks.forEach((weekStart) => {
+        const templateKey = getWeekTemplateKey(weekStart);
+
+        state.weekConfigurations[weekStart] = normalizeWeekConfiguration(
+            state.weekConfigurations[weekStart],
+            state.weekTemplates[templateKey]
+        );
+    });
+}
+
 // Affiche le nom complet du jour (exemple : lundi).
 const formatDayLabel = (date) => {
   const dayLabel = date.toLocaleDateString("fr-FR", {
@@ -186,19 +293,36 @@ const formatDateLabel = (date) => {
 
 // Crée les données initiales de l'application.
 function createInitialState() {
-  const currentMonday = getMondayOfWeek(getToday());
+    const currentMonday = getMondayOfWeek(getToday());
 
-  const initialWeeks = Array.from(
-    { length: PLANNING_WEEKS },
-    (_, weekIndex) =>
-      formatDateToISO(addDays(currentMonday, weekIndex * 7))
-  );
+    const initialWeeks = Array.from(
+        { length: PLANNING_WEEKS },
+        (_, weekIndex) =>
+            formatDateToISO(addDays(currentMonday, weekIndex * 7))
+    );
 
-  return {
-    weeks: initialWeeks,
-    selectedWeek: initialWeeks[0],
-    exercises: {}
-  };
+    const weekTemplates = createDefaultWeekTemplates();
+
+    const weekConfigurations = Object.fromEntries(
+        initialWeeks.map((weekStart) => {
+            const templateKey = getWeekNumber(
+                parseISODate(weekStart)
+            ) % 2 === 0 ? "even" : "odd";
+
+            return [
+                weekStart,
+                cloneWeekSettings(weekTemplates[templateKey])
+            ];
+        })
+    );
+
+    return {
+        weeks: initialWeeks,
+        selectedWeek: initialWeeks[0],
+        exercises: {},
+        weekTemplates,
+        weekConfigurations
+    };
 }
 
 // Charge les données enregistrées ou crée un état initial.
@@ -220,46 +344,57 @@ function initializeState() {
 
   // Éliminer les semaines en double et les trier.
   state.weeks = [...new Set(state.weeks)].sort();
+  initializeWeekSettings();
 }
-
 
 // Garantit la présence des semaines nécessaires au planning.
 function ensurePlanningWeeks() {
-  const currentMonday = getMondayOfWeek(getToday());
+    const currentMonday = getMondayOfWeek(getToday());
 
-  const requiredWeeks = Array.from(
-    { length: PLANNING_WEEKS },
-    (_, weekIndex) =>
-      formatDateToISO(addDays(currentMonday, weekIndex * 7))
-  );
-
-  // Conserver uniquement les semaines avec une date valide.
-  const validWeeks = state.weeks.filter((weekStart) => {
-    return (
-      typeof weekStart === "string" &&
-      !Number.isNaN(parseISODate(weekStart).getTime())
+    const requiredWeeks = Array.from(
+        { length: PLANNING_WEEKS },
+        (_, weekIndex) =>
+            formatDateToISO(addDays(currentMonday, weekIndex * 7))
     );
-  });
 
-  // Conserver l'historique et ajouter les semaines nécessaires.
-  state.weeks = [...new Set([...validWeeks, ...requiredWeeks])].sort();
+    const validWeeks = state.weeks.filter((weekStart) => {
+        return (
+            typeof weekStart === "string" &&
+            !Number.isNaN(parseISODate(weekStart).getTime())
+        );
+    });
 
-  // Sélectionner la semaine actuelle si la sélection est invalide.
-  if (!state.weeks.includes(state.selectedWeek)) {
-    state.selectedWeek = requiredWeeks[0];
-  }
+    const existingWeeks = new Set(validWeeks);
+
+    state.weeks = [
+        ...new Set([...validWeeks, ...requiredWeeks])
+    ].sort();
+
+    state.weeks.forEach((weekStart) => {
+        if (!existingWeeks.has(weekStart)) {
+            state.weekConfigurations[weekStart] =
+                createWeekConfiguration(weekStart);
+        }
+    });
+
+    if (!state.weeks.includes(state.selectedWeek)) {
+        state.selectedWeek = requiredWeeks[0];
+    }
 }
 
 // Ajoute une semaine à la liste si elle n'existe pas encore.
 function ensureWeekExists(date) {
-  const weekStart = formatDateToISO(getMondayOfWeek(date));
+    const weekStart = formatDateToISO(getMondayOfWeek(date));
 
-  if (!state.weeks.includes(weekStart)) {
-    state.weeks.push(weekStart);
-    state.weeks.sort();
-  }
+    if (!state.weeks.includes(weekStart)) {
+        state.weeks.push(weekStart);
+        state.weeks.sort();
 
-  return weekStart;
+        state.weekConfigurations[weekStart] =
+            createWeekConfiguration(weekStart);
+    }
+
+    return weekStart;
 }
 
 // Sélectionne une semaine et actualise l'affichage.
@@ -711,6 +846,137 @@ function renderTracking() {
   }
 }
 
+// Affiche les deux modèles de réglages hebdomadaires.
+function renderSettings() {
+    const settingsContainer = selectElement("#week-settings");
+
+    settingsContainer.innerHTML = "";
+
+    const templates = [
+        {
+            id: "even",
+            title: "Semaines paires",
+            description: "Ce modèle s'applique aux semaines ISO paires."
+        },
+        {
+            id: "odd",
+            title: "Semaines impaires",
+            description: "Ce modèle s'applique aux semaines ISO impaires."
+        }
+    ];
+
+    templates.forEach((template) => {
+        const templateSettings = state.weekTemplates[template.id];
+
+        const settingsCard = document.createElement("article");
+        settingsCard.className = "settings-card";
+
+        const title = document.createElement("h3");
+        title.textContent = template.title;
+
+        const description = document.createElement("p");
+        description.className = "settings-card-description";
+        description.textContent = template.description;
+
+        settingsCard.append(title, description);
+
+        WEEK_DAYS.forEach((day) => {
+            const daySettings = templateSettings[day.id];
+
+            const dayRow = document.createElement("div");
+            dayRow.className = "settings-day";
+
+            const dayLabel = document.createElement("label");
+            dayLabel.className = "settings-day-label";
+
+            const activeCheckbox = document.createElement("input");
+            activeCheckbox.type = "checkbox";
+            activeCheckbox.checked = daySettings.active;
+            activeCheckbox.dataset.template = template.id;
+            activeCheckbox.dataset.day = day.id;
+            activeCheckbox.dataset.setting = "active";
+
+            const dayName = document.createElement("span");
+            dayName.textContent = day.label;
+
+            dayLabel.append(activeCheckbox, dayName);
+
+            const targetLabel = document.createElement("label");
+            targetLabel.className = "settings-target";
+            targetLabel.textContent = "Objectif";
+
+            const targetInput = document.createElement("input");
+            targetInput.type = "number";
+            targetInput.min = "0";
+            targetInput.max = "99";
+            targetInput.step = "1";
+            targetInput.value = daySettings.target;
+            targetInput.disabled = !daySettings.active;
+            targetInput.dataset.template = template.id;
+            targetInput.dataset.day = day.id;
+            targetInput.dataset.setting = "target";
+
+            const targetUnit = document.createElement("span");
+            targetUnit.textContent = "exercices";
+
+            targetLabel.append(targetInput, targetUnit);
+
+            dayRow.append(dayLabel, targetLabel);
+            settingsCard.append(dayRow);
+        });
+
+        settingsContainer.append(settingsCard);
+    });
+}
+
+// Enregistre les modifications des modèles hebdomadaires.
+function initializeSettingsInteractions() {
+    const settingsContainer = selectElement("#week-settings");
+
+    settingsContainer.addEventListener("change", (event) => {
+        const changedInput = event.target;
+
+        const templateKey = changedInput.dataset.template;
+        const dayId = changedInput.dataset.day;
+        const settingType = changedInput.dataset.setting;
+
+        if (
+            !templateKey ||
+            !dayId ||
+            !settingType ||
+            !state.weekTemplates[templateKey]
+        ) {
+            return;
+        }
+
+        if (settingType === "active") {
+            state.weekTemplates[templateKey][dayId].active =
+                changedInput.checked;
+
+            const targetInput = settingsContainer.querySelector(
+                `[data-template="${templateKey}"][data-day="${dayId}"][data-setting="target"]`
+            );
+
+            targetInput.disabled = !changedInput.checked;
+        }
+
+        if (settingType === "target") {
+            const targetValue = Number.parseInt(changedInput.value, 10);
+
+            if (!Number.isInteger(targetValue) || targetValue < 0) {
+                changedInput.value =
+                    state.weekTemplates[templateKey][dayId].target;
+                return;
+            }
+
+            state.weekTemplates[templateKey][dayId].target = targetValue;
+        }
+
+        saveState();
+        showNotification("Modèle de semaine enregistré.");
+    });
+}
+
 // Affiche les exercices reportés dans le planning des semaines à venir.
 function renderPlanning() {
   const planningContainer = selectElement("#daily-planning");
@@ -839,9 +1105,6 @@ function renderPlanning() {
   }
 }
 
-
-
-
 // Ouvre la fenêtre de gestion d'un exercice.
 function openExercise(chapter, exerciseNumber) {
   activeExercise = {
@@ -917,39 +1180,109 @@ function calculatePostponeDate(choice) {
   return addDays(today, POSTPONE_DELAYS.twoWeeks);
 }
 
+// Compte les exercices reportés à une date précise.
+function getScheduledExerciseCount(dateISO) {
+    let scheduledCount = 0;
+
+    CHAPTERS.forEach((chapter) => {
+        for (
+            let exerciseNumber = 1;
+            exerciseNumber <= chapter.count;
+            exerciseNumber++
+        ) {
+            const exercise = getExercise(chapter.id, exerciseNumber);
+
+            if (
+                exercise.status === "postponed" &&
+                exercise.date === dateISO
+            ) {
+                scheduledCount++;
+            }
+        }
+    });
+
+    return scheduledCount;
+}
+
+// Récupère l'objectif quotidien d'une date.
+function getDailyTarget(dateISO) {
+    const weekStart = formatDateToISO(
+        getMondayOfWeek(parseISODate(dateISO))
+    );
+
+    const dayIndex = (parseISODate(dateISO).getDay() + 6) % 7;
+    const dayId = WEEK_DAYS[dayIndex].id;
+
+    const daySettings =
+        state.weekConfigurations[weekStart]?.[dayId];
+
+    if (!daySettings || !daySettings.active) {
+        return null;
+    }
+
+    return daySettings.target;
+}
+
 // Reporte l'exercice sélectionné à la date choisie.
 function postponeActiveExercise() {
-  if (!activeExercise) return;
+    if (!activeExercise) return;
 
-  const postponeChoice = selectElement("#postpone-choice").value;
+    const postponeChoice = selectElement("#postpone-choice").value;
 
-  if (!postponeChoice) {
-    showNotification("Choisis une échéance pour continuer.");
-    return;
-  }
+    if (!postponeChoice) {
+        showNotification("Choisis une échéance pour continuer.");
+        return;
+    }
 
-  const dueDate = calculatePostponeDate(postponeChoice);
-  const dueDateISO = formatDateToISO(dueDate);
+    const dueDate = calculatePostponeDate(postponeChoice);
+    const dueDateISO = formatDateToISO(dueDate);
 
-  const chapterId = activeExercise.chapter.id;
-  const exerciseNumber = activeExercise.exerciseNumber;
-  const comment = selectElement("#postpone-comment").value.trim();
+    const chapterId = activeExercise.chapter.id;
+    const exerciseNumber = activeExercise.exerciseNumber;
+    const comment = selectElement("#postpone-comment").value.trim();
 
-  ensureWeekExists(dueDate);
+    const previousExercise = getExercise(chapterId, exerciseNumber);
 
-  setExercise(chapterId, exerciseNumber, {
-    status: "postponed",
-    date: dueDateISO,
-    comment
-  });
+    const previousDate = previousExercise.status === "postponed"
+        ? previousExercise.date
+        : null;
 
-  closeExerciseDialog();
+    const countBefore = getScheduledExerciseCount(dueDateISO);
 
-  render();
+    ensureWeekExists(dueDate);
 
-  showNotification(
-    `Exercice reporté au ${formatDateLabel(dueDate)}.`
-  );
+    setExercise(chapterId, exerciseNumber, {
+        status: "postponed",
+        date: dueDateISO,
+        comment
+    });
+
+    const countAfter = getScheduledExerciseCount(dueDateISO);
+    const dailyTarget = getDailyTarget(dueDateISO);
+
+    const isNewAssignment =
+        previousDate !== dueDateISO;
+
+    const hasExceededTarget =
+        isNewAssignment &&
+        dailyTarget !== null &&
+        dailyTarget > 0 &&
+        countAfter > dailyTarget;
+
+    closeExerciseDialog();
+
+    render();
+
+    if (hasExceededTarget) {
+        showNotification(
+            "Tu as dépassé ton objectif quotidien d'un exercice."
+        );
+        return;
+    }
+
+    showNotification(
+        `Exercice reporté au ${formatDateLabel(dueDate)}.`
+    );
 }
 
 // Initialise les événements liés à la gestion des exercices.
@@ -986,6 +1319,7 @@ function render() {
   renderProgress();
   renderPlanning();
   renderTracking();
+  renderSettings();
   saveState();
 }
 
@@ -1072,6 +1406,11 @@ async function importState(event) {
 
     if (userConfirmedImport) {
       state = importedState;
+
+      state.weeks = [...new Set(state.weeks)].sort();
+
+      initializeWeekSettings();
+
       saveState();
       render();
       showNotification("Sauvegarde restaurée.");
@@ -1101,6 +1440,7 @@ function initializeApp() {
   initializeNavigation();
   initializeExerciseInteractions();
   initializeWeekInteractions();
+  initializeSettingsInteractions();
   initializeDataInteractions();
 
   render();
