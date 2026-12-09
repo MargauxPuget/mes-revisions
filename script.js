@@ -10,7 +10,8 @@ const STORAGE_KEY = "mes-revisions-v1";
 const CHAPTERS = [
   { id: "second-degre", title: "Le second degré", count: 35 },
   { id: "derivation", title: "La dérivation", count: 28 },
-  { id: "suite_numerique", title: "Les suites numériques", count: 28 }
+  { id: "suite_numerique", title: "Les suites numériques", count: 28 },
+  { id: "fonction_exponentielle", title: "Fonction exponentielle", count: 20 }
 ];
 
 // Paramètres du planning
