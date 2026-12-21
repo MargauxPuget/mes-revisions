@@ -857,11 +857,103 @@ function renderTracking() {
   }
 }
 
-// Affiche les deux modèles de réglages hebdomadaires.
+
+// Crée une carte contenant les réglages des sept jours.
+function createSettingsCard(settings, settingsType, settingsKey, title, description) {
+    const settingsCard = document.createElement("article");
+    settingsCard.className = "settings-card";
+
+    const cardTitle = document.createElement("h3");
+    cardTitle.textContent = title;
+
+    const cardDescription = document.createElement("p");
+    cardDescription.className = "settings-card-description";
+    cardDescription.textContent = description;
+
+    settingsCard.append(cardTitle, cardDescription);
+
+    WEEK_DAYS.forEach((day) => {
+        const daySettings = settings[day.id];
+
+        const dayRow = document.createElement("div");
+        dayRow.className = "settings-day";
+
+        const dayLabel = document.createElement("label");
+        dayLabel.className = "settings-day-label";
+
+        const activeCheckbox = document.createElement("input");
+        activeCheckbox.type = "checkbox";
+        activeCheckbox.checked = daySettings.active;
+        activeCheckbox.dataset.settingsType = settingsType;
+        activeCheckbox.dataset.settingsKey = settingsKey;
+        activeCheckbox.dataset.day = day.id;
+        activeCheckbox.dataset.setting = "active";
+
+        const dayName = document.createElement("span");
+        
+        if (settingsType === "week") {
+            const [year, month, dayOfMonth] = settingsKey.split("-").map(Number);
+
+            const weekStartDate = new Date(year, month - 1, dayOfMonth);
+            
+            const dayIndex = WEEK_DAYS.findIndex(
+                (weekDay) => weekDay.id === day.id
+            );
+            const dayDate = addDays(weekStartDate, dayIndex);
+
+            dayName.textContent =
+                `${day.label} ${formatDateLabel(dayDate)}`;
+        } else {
+            dayName.textContent = day.label;
+        }
+
+        dayLabel.append(activeCheckbox, dayName);
+
+        const targetLabel = document.createElement("label");
+        targetLabel.className = "settings-target";
+        targetLabel.append(document.createTextNode("Objectif"));
+
+        const targetInput = document.createElement("input");
+        targetInput.type = "number";
+        targetInput.min = "0";
+        targetInput.max = "99";
+        targetInput.step = "1";
+        targetInput.value = daySettings.target;
+        targetInput.disabled = !daySettings.active;
+        targetInput.dataset.settingsType = settingsType;
+        targetInput.dataset.settingsKey = settingsKey;
+        targetInput.dataset.day = day.id;
+        targetInput.dataset.setting = "target";
+
+        const targetUnit = document.createElement("span");
+        targetUnit.textContent = "exercices";
+
+        targetLabel.append(targetInput, targetUnit);
+
+        dayRow.append(dayLabel, targetLabel);
+        settingsCard.append(dayRow);
+    });
+
+    return settingsCard;
+}
+
+// Affiche les modèles de base et les réglages des trois semaines proches.
 function renderSettings() {
     const settingsContainer = selectElement("#week-settings");
 
     settingsContainer.innerHTML = "";
+
+    // Regroupe les deux modèles de base dans un premier accordéon.
+    const modelsAccordion = document.createElement("details");
+    modelsAccordion.className = "settings-accordion settings-models";
+    modelsAccordion.open = true;
+
+    const modelsTitle = document.createElement("summary");
+    modelsTitle.className = "settings-accordion-title";
+    modelsTitle.textContent = "Modèles de base";
+
+    const modelsContent = document.createElement("div");
+    modelsContent.className = "settings-accordion-content";
 
     const templates = [
         {
@@ -877,116 +969,147 @@ function renderSettings() {
     ];
 
     templates.forEach((template) => {
-        const templateSettings = state.weekTemplates[template.id];
+        const templateAccordion = document.createElement("details");
+        templateAccordion.className = "settings-subaccordion";
 
-        const settingsCard = document.createElement("article");
-        settingsCard.className = "settings-card";
+        const templateTitle = document.createElement("summary");
+        templateTitle.textContent = template.title;
 
-        const title = document.createElement("h3");
-        title.textContent = template.title;
+        const templateContent = document.createElement("div");
+        templateContent.className = "settings-subaccordion-content";
 
-        const description = document.createElement("p");
-        description.className = "settings-card-description";
-        description.textContent = template.description;
+        const settingsCard = createSettingsCard(
+            state.weekTemplates[template.id],
+            "template",
+            template.id,
+            template.title,
+            template.description
+        );
 
-        settingsCard.append(title, description);
+        templateContent.append(settingsCard);
+        templateAccordion.append(templateTitle, templateContent);
+        modelsContent.append(templateAccordion);
+    });
 
-        WEEK_DAYS.forEach((day) => {
-            const daySettings = templateSettings[day.id];
+    modelsAccordion.append(modelsTitle, modelsContent);
+    settingsContainer.append(modelsAccordion);
 
-            const dayRow = document.createElement("div");
-            dayRow.className = "settings-day";
+    // Affiche les réglages indépendants des trois semaines à venir.
+    const currentMonday = getMondayOfWeek(getToday());
 
-            const dayLabel = document.createElement("label");
-            dayLabel.className = "settings-day-label";
+    const weekLabels = [
+        "Semaine en cours",
+        "Semaine suivante",
+        "Dans deux semaines"
+    ];
 
-            const activeCheckbox = document.createElement("input");
-            activeCheckbox.type = "checkbox";
-            activeCheckbox.checked = daySettings.active;
-            activeCheckbox.dataset.template = template.id;
-            activeCheckbox.dataset.day = day.id;
-            activeCheckbox.dataset.setting = "active";
+    weekLabels.forEach((weekLabel, weekIndex) => {
+        const weekStartDate = addDays(currentMonday, weekIndex * 7);
+        const weekEndDate = addDays(weekStartDate, 6);
+        const weekStartISO = formatDateToISO(weekStartDate);
 
-            const dayName = document.createElement("span");
-            dayName.textContent = day.label;
+        const weekNumber = getWeekNumber(weekStartDate);
 
-            dayLabel.append(activeCheckbox, dayName);
+        // Garantit la présence des réglages de cette semaine.
+        if (!state.weekConfigurations[weekStartISO]) {
+            state.weekConfigurations[weekStartISO] =
+                createWeekConfiguration(weekStartISO);
+        }
 
-            const targetLabel = document.createElement("label");
-            targetLabel.className = "settings-target";
-            targetLabel.textContent = "Objectif";
+        const weekAccordion = document.createElement("details");
+        weekAccordion.className = "settings-accordion settings-week";
+        weekAccordion.open = weekIndex === 0;
 
-            const targetInput = document.createElement("input");
-            targetInput.type = "number";
-            targetInput.min = "0";
-            targetInput.max = "99";
-            targetInput.step = "1";
-            targetInput.value = daySettings.target;
-            targetInput.disabled = !daySettings.active;
-            targetInput.dataset.template = template.id;
-            targetInput.dataset.day = day.id;
-            targetInput.dataset.setting = "target";
+        const weekTitle = document.createElement("summary");
+        weekTitle.className = "settings-accordion-title";
+        weekTitle.textContent =
+            `${weekLabel} · Semaine ${weekNumber}`;
 
-            const targetUnit = document.createElement("span");
-            targetUnit.textContent = "exercices";
+        const weekContent = document.createElement("div");
+        weekContent.className = "settings-accordion-content";
 
-            targetLabel.append(targetInput, targetUnit);
+        const settingsCard = createSettingsCard(
+            state.weekConfigurations[weekStartISO],
+            "week",
+            weekStartISO,
+            weekLabel,
+            `Du ${formatDateLabel(weekStartDate)} au ${formatDateLabel(weekEndDate)}. Ces réglages sont propres à cette semaine.`
+        );
 
-            dayRow.append(dayLabel, targetLabel);
-            settingsCard.append(dayRow);
-        });
-
-        settingsContainer.append(settingsCard);
+        weekContent.append(settingsCard);
+        weekAccordion.append(weekTitle, weekContent);
+        settingsContainer.append(weekAccordion);
     });
 }
 
-// Enregistre les modifications des modèles hebdomadaires.
+// Enregistre les modifications des modèles et des semaines individuelles.
 function initializeSettingsInteractions() {
     const settingsContainer = selectElement("#week-settings");
 
     settingsContainer.addEventListener("change", (event) => {
         const changedInput = event.target;
 
-        const templateKey = changedInput.dataset.template;
+        const settingsType = changedInput.dataset.settingsType;
+        const settingsKey = changedInput.dataset.settingsKey;
         const dayId = changedInput.dataset.day;
         const settingType = changedInput.dataset.setting;
 
-        if (
-            !templateKey ||
-            !dayId ||
-            !settingType ||
-            !state.weekTemplates[templateKey]
-        ) {
+        if (!settingsType || !settingsKey || !dayId || !settingType) {
+            return;
+        }
+
+        let targetSettings = null;
+
+        if (settingsType === "template") {
+            targetSettings = state.weekTemplates[settingsKey];
+        }
+
+        if (settingsType === "week") {
+            targetSettings = state.weekConfigurations[settingsKey];
+        }
+
+        if (!targetSettings || !targetSettings[dayId]) {
             return;
         }
 
         if (settingType === "active") {
-            state.weekTemplates[templateKey][dayId].active =
-                changedInput.checked;
+            targetSettings[dayId].active = changedInput.checked;
 
             const targetInput = settingsContainer.querySelector(
-                `[data-template="${templateKey}"][data-day="${dayId}"][data-setting="target"]`
+                `[data-settings-type="${settingsType}"][data-settings-key="${settingsKey}"][data-day="${dayId}"][data-setting="target"]`
             );
 
-            targetInput.disabled = !changedInput.checked;
+            if (!changedInput.checked) {
+                targetSettings[dayId].target = 0;
+            }
+
+            if (targetInput) {
+                targetInput.disabled = !changedInput.checked;
+                targetInput.value = targetSettings[dayId].target;
+            }
         }
 
         if (settingType === "target") {
             const targetValue = Number.parseInt(changedInput.value, 10);
 
             if (!Number.isInteger(targetValue) || targetValue < 0) {
-                changedInput.value =
-                    state.weekTemplates[templateKey][dayId].target;
+                changedInput.value = targetSettings[dayId].target;
                 return;
             }
 
-            state.weekTemplates[templateKey][dayId].target = targetValue;
+            targetSettings[dayId].target = targetValue;
         }
 
         saveState();
-        showNotification("Modèle de semaine enregistré.");
+
+        showNotification(
+            settingsType === "template"
+                ? "Modèle de semaine enregistré."
+                : "Réglages de la semaine enregistrés."
+        );
     });
 }
+
 
 // Affiche les exercices reportés dans le planning des semaines à venir.
 function renderPlanning() {

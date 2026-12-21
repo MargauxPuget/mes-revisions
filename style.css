@@ -1425,8 +1425,8 @@ footer span {
 
 .week-settings {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    grid-template-columns: 1fr;
+    gap: 14px;
 }
 
 .settings-card {
@@ -1530,4 +1530,138 @@ footer span {
  display: flex;
  flex-direction: row;
  justify-content: space-between;
+}
+
+
+/* =========================================================
+   19. ACCORDÉONS DE LA PAGE RÉGLAGES
+   ========================================================= */
+
+.settings-accordion {
+    overflow: hidden;
+
+    border: 1px solid #e1e9de;
+    border-radius: var(--radius-card);
+
+    background: #ffffffd9;
+    box-shadow: var(--shadow);
+}
+
+/* En-tête des accordéons */
+.settings-accordion-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    padding: 20px 23px;
+
+    color: var(--deep);
+    font: 600 21px var(--font-heading);
+
+    cursor: pointer;
+    list-style: none;
+}
+
+.settings-accordion-title::-webkit-details-marker {
+    display: none;
+}
+
+/* Chevron */
+.settings-accordion-title::after {
+    content: "⌄";
+
+    color: #83a88a;
+    font-size: 23px;
+
+    transition: transform 0.2s ease;
+}
+
+/* Accordéon ouvert */
+.settings-accordion[open] > .settings-accordion-title {
+    border-bottom: 1px solid #e1e9de;
+    background: #edf4eb;
+}
+
+.settings-accordion[open] > .settings-accordion-title::after {
+    transform: rotate(180deg);
+}
+
+/* Contenu de l'accordéon */
+.settings-accordion-content {
+    display: grid;
+    gap: 12px;
+
+    padding: 16px;
+}
+
+/* Accordéons des modèles pairs et impairs */
+.settings-subaccordion {
+    overflow: hidden;
+
+    border: 1px solid #e1e9de;
+    border-radius: 13px;
+
+    background: #fbfcf8;
+}
+
+.settings-subaccordion > summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 15px 18px;
+
+    color: #55705c;
+    font-size: 14px;
+    font-weight: 600;
+
+    cursor: pointer;
+    list-style: none;
+}
+
+.settings-subaccordion > summary::-webkit-details-marker {
+    display: none;
+}
+
+.settings-subaccordion > summary::after {
+    content: "⌄";
+
+    color: #83a88a;
+    font-size: 20px;
+
+    transition: transform 0.2s ease;
+}
+
+.settings-subaccordion[open] > summary {
+    border-bottom: 1px solid #e1e9de;
+    background: #f1f6ee;
+}
+
+.settings-subaccordion[open] > summary::after {
+    transform: rotate(180deg);
+}
+
+.settings-subaccordion-content {
+    padding: 12px;
+}
+
+/* Les cartes restent sobres à l'intérieur des accordéons */
+.settings-accordion .settings-card {
+    box-shadow: none;
+}
+
+@media (max-width: 760px) {
+    .settings-accordion-title {
+        padding: 17px 16px;
+        font-size: 19px;
+    }
+
+    .settings-accordion-content {
+        padding: 12px;
+    }
+
+    .settings-subaccordion-content {
+        padding: 8px;
+    }
 }
