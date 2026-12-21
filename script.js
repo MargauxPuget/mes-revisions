@@ -11,6 +11,7 @@ const CHAPTERS = [
   { id: "second-degre", title: "Le second degré", count: 35 },
   { id: "derivation", title: "La dérivation", count: 28 },
   { id: "suite_numerique", title: "Les suites numériques", count: 28 },
+  { id: "intro_fonction_exponentielle", title: "Intro : Fonction exponentielle", count: 15 },
   { id: "fonction_exponentielle", title: "Fonction exponentielle", count: 20 }
 ];
 
@@ -275,6 +276,15 @@ function initializeWeekSettings() {
 // Affiche le nom complet du jour (exemple : lundi).
 const formatDayLabel = (date) => {
   const dayLabel = date.toLocaleDateString("fr-FR", {
+    weekday: "long",
+  });
+
+  return dayLabel;
+};
+
+// Affiche le nom complet du jour (exemple : lundi).
+const formatDayLabelEngligh = (date) => {
+  const dayLabel = date.toLocaleDateString("en-EN", {
     weekday: "long",
   });
 
@@ -1017,7 +1027,6 @@ function renderPlanning() {
 
     const daysContainer = document.createElement("div");
     daysContainer.className = "planning-week-days";
-
     for (let dayIndex = 0; dayIndex < 7; dayIndex++) {
       const currentDate = addDays(weekStart, dayIndex);
       const currentDateISO = formatDateToISO(currentDate);
@@ -1042,18 +1051,28 @@ function renderPlanning() {
           }
         }
       });
-
+      
       const dayCard = document.createElement("article");
       dayCard.className = "day-card";
 
+      const titleCard = document.createElement("div");
+      titleCard.className = "title-card";
       const dayTitle = document.createElement("h4");
       dayTitle.textContent = formatDayLabel(currentDate);
 
       const daySubtitle = document.createElement("span");
-      daySubtitle.textContent = formatDayLabel(currentDate);
+      daySubtitle.textContent = formatDateLabel(currentDate);
+      
+      //TODO: afficher le nombre d'exo pour le jour donnée
+      // trouver le nom du jours en anglais
+      let currentDayEn = formatDayLabelEngligh(currentDate).toLowerCase();
+      const dayNumberExercices = document.createElement("h4");
+      dayNumberExercices.textContent = state.weekConfigurations[formatDateToISO(weekStart)][currentDayEn]["target"];
 
       dayTitle.append(daySubtitle);
-      dayCard.append(dayTitle);
+      titleCard.append(dayTitle);
+      titleCard.append(dayNumberExercices);
+      dayCard.append(titleCard)
 
       if (currentDateISO === formatDateToISO(getToday())) {
         dayCard.classList.add("is-today");
